@@ -22,3 +22,7 @@ members = ["."]
 [[bin]]
 name = "ldap_message"
 path = "fuzz_targets/ldap_message.rs"
+
+[[bin]]
+name = "ldap_encoder"
+path = "fuzz_targets/ldap_encoder.rs"

@@ -59,6 +59,7 @@
 ))]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+pub mod encoder;
 pub mod error;
 pub mod filter;
 mod filter_parser;
@@ -70,3 +71,4 @@ pub use parser::*;
 pub use asn1_rs;
 pub use asn1_rs::nom::{Err, IResult};
 pub use asn1_rs::FromBer;
+pub use asn1_rs::ToDer;

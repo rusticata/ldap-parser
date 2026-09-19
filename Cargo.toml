@@ -20,7 +20,7 @@ include = [
   ".travis.yml",
   "Cargo.toml",
   "assets/*.bin",
-  "src/*.rs",
+  "src/**/*.rs",
   "tests/*.rs"
 ]
 
