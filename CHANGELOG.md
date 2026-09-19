@@ -6,6 +6,16 @@
 
 ### Added
 
+Add encoding of LDAP messages back to their wire format (LDAP BER, per
+RFC 4511) via the `ToDer` trait, in the new `encoder` module. LDAP's ASN.1
+module uses implicit tagging, so this is not general DER; see the module
+documentation for details.
+
+`Filter` encoding enforces a recursion limit, so encoding a deeply nested
+`Filter` built directly through the public API returns an error instead of
+overflowing the stack. Added a `ldap_encoder` fuzz target exercising
+parse/encode/parse round-trips.
+
 ### Thanks
 
 ## 0.5.1

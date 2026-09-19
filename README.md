@@ -52,6 +52,18 @@ match res {
 
 <!-- cargo-rdme end -->
 
+## Encoding
+
+In addition to parsing, `ldap-parser` can encode LDAP messages back to their
+wire format via the `ToDer` trait (re-exported from the underlying `asn1-rs`
+crate). This produces LDAP's BER variant, not strictly DER: LDAP's ASN.1
+module ([RFC4511] Appendix B) is declared `IMPLICIT TAGS`, so a tagged value
+replaces the underlying type's own tag rather than being wrapped in an
+additional explicit tag, as generic DER requires. See the [`encoder`] module
+documentation for details and an example.
+
+[`encoder`]: https://docs.rs/ldap-parser/latest/ldap_parser/encoder/index.html
+
 ## Changes
 
 See [CHANGELOG.md](CHANGELOG.md)
