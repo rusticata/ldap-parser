@@ -36,9 +36,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.rust }}
-      - name: Cargo update
-        run: cargo update
-      - run: RUSTFLAGS="-D warnings" cargo check
+      - run: RUSTFLAGS="-D warnings" cargo check --locked
 
   test_features:
     name: Test suite (with features)
