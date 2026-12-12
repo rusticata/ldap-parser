@@ -8,6 +8,20 @@
 
 ### Thanks
 
+## 0.5.2
+
+### Changed/Fixed
+
+Fix:
+Current parser is too permissive and accepts Indefinite length, while
+this should be rejected in LBER.
+Make the parser reject Indefinite lengths for LdapMessage and subtypes,
+and for Filter.
+
+Credits go to:
+- The Suricata Team
+- Communications Security Establishment (CSE)
+
 ## 0.5.1
 
 ### Changed/Fixed
@@ -16,7 +30,7 @@ Security:
 
 Fix a potential Denial-of-Service triggered by sending a specially
 crafted packet containing a deeply recursive filter.
-Parsing the filter can trigger a stack overflowm causing crash of
+Parsing the filter can trigger a stack overflow, causing crash of
 application using ldap-parser.
 Affected functions are `Filter::from_ber` and functions calling it (like
 `LdapMessage::from_ber`).
