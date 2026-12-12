@@ -19,6 +19,14 @@ use std::borrow::Cow;
 // // maxInt INTEGER ::= 2147483647 -- (2^^31 - 1) --
 // const MAX_INT: u32 = 2_147_483_647;
 
+pub(crate) fn assert_not_indefinite(bytes: &[u8]) -> core::result::Result<(), Err<LdapError>> {
+    // LBER restricts BER to definite form of length encoding
+    if bytes.len() >= 2 && bytes[1] == 0x80 {
+        return Err(Err::Error(LdapError::InvalidMessageType));
+    }
+    Ok(())
+}
+
 // MessageID ::= INTEGER (0 ..  maxInt)
 impl<'a> FromBer<'a, LdapError> for MessageID {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
@@ -229,6 +237,7 @@ fn parse_ldap_result_content(i: &[u8]) -> Result<'_, LdapResult<'_>> {
 /// ```
 impl<'a> FromBer<'a, LdapError> for LdapMessage<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         Sequence::from_ber_and_then(bytes, |i| {
             let (i, message_id) = MessageID::from_ber(i)?;
             // read header of next element and look tag value
@@ -302,6 +311,7 @@ pub fn parse_ldap_messages(i: &[u8]) -> Result<'_, Vec<LdapMessage<'_>>> {
 //      authentication          AuthenticationChoice }
 impl<'a> FromBer<'a, LdapError> for BindRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 0, bytes, |i| {
             // Sequence::from_ber_and_then(bytes, |i| {
             let (i, version) = verify(u8::from_ber, |&n| n < 128)(i).map_err(Err::convert)?;
@@ -323,6 +333,7 @@ impl<'a> FromBer<'a, LdapError> for BindRequest<'a> {
 //      serverSaslCreds    [7] OCTET STRING OPTIONAL }
 impl<'a> FromBer<'a, LdapError> for BindResponse<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 1, bytes, |i| {
             let (i, result) = parse_ldap_result_content(i)?;
             let (i, server_sasl_creds) = OptTaggedParser::new(Class::ContextSpecific, Tag(7))
@@ -342,6 +353,7 @@ impl<'a> FromBer<'a, LdapError> for BindResponse<'a> {
 
 // UnbindRequest ::= [APPLICATION 2] NULL
 fn parse_ldap_unbind_request(bytes: &[u8]) -> Result<'_, ProtocolOp<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 2, bytes, |i| {
         // accept empty input, otherwise expect NULL
         if !i.is_empty() {
@@ -370,6 +382,7 @@ fn parse_ldap_unbind_request(bytes: &[u8]) -> Result<'_, ProtocolOp<'_>> {
 //      attributes      AttributeSelection }
 impl<'a> FromBer<'a, LdapError> for SearchRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 3, bytes, |i| {
             let (i, base_object) = LdapDN::from_ber(i)?;
             let (i, scope) = map(parse_ldap_enum_as_u32, SearchScope)(i)?;
@@ -399,6 +412,7 @@ impl<'a> FromBer<'a, LdapError> for SearchRequest<'a> {
 //     attributes      PartialAttributeList }
 impl<'a> FromBer<'a, LdapError> for SearchResultEntry<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 4, bytes, |i| {
             let (i, object_name) = LdapDN::from_ber(i)?;
             let (i, attributes) = parse_partial_attribute_list(i)?;
@@ -413,6 +427,7 @@ impl<'a> FromBer<'a, LdapError> for SearchResultEntry<'a> {
 
 // SearchResultDone ::= [APPLICATION 5] LDAPResult
 fn parse_ldap_search_result_done(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 5, bytes, parse_ldap_result_content)
 }
 
@@ -427,6 +442,7 @@ fn parse_ldap_search_result_done(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
 //          modification    PartialAttribute } }
 impl<'a> FromBer<'a, LdapError> for ModifyRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 6, bytes, |i| {
             let (i, object) = LdapDN::from_ber(i)?;
             let (i, changes) = Sequence::from_ber_and_then(i, many1(complete(Change::from_ber)))?;
@@ -438,6 +454,7 @@ impl<'a> FromBer<'a, LdapError> for ModifyRequest<'a> {
 
 // ModifyResponse ::= [APPLICATION 7] LDAPResult
 fn parse_ldap_modify_response(bytes: &[u8]) -> Result<'_, ModifyResponse<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 7, bytes, |i| {
         let (i, result) = parse_ldap_result_content(i)?;
         let res = ModifyResponse { result };
@@ -450,6 +467,7 @@ fn parse_ldap_modify_response(bytes: &[u8]) -> Result<'_, ModifyResponse<'_>> {
 //     attributes      AttributeList }
 impl<'a> FromBer<'a, LdapError> for AddRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 8, bytes, |i| {
             let (i, entry) = LdapDN::from_ber(i)?;
             let (i, attributes) = parse_attribute_list(i)?;
@@ -461,11 +479,13 @@ impl<'a> FromBer<'a, LdapError> for AddRequest<'a> {
 
 // AddResponse ::= [APPLICATION 9] LDAPResult
 fn parse_ldap_add_response(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 9, bytes, parse_ldap_result_content)
 }
 
 // DelRequest ::= [APPLICATION 10] LDAPDN
 fn parse_ldap_del_request(bytes: &[u8]) -> Result<'_, LdapDN<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 10, bytes, |i| {
         let s = std::str::from_utf8(i).or(Err(Err::Error(LdapError::InvalidDN)))?;
         let oid = LdapDN(Cow::Borrowed(s));
@@ -475,6 +495,7 @@ fn parse_ldap_del_request(bytes: &[u8]) -> Result<'_, LdapDN<'_>> {
 
 // DelResponse ::= [APPLICATION 11] LDAPResult
 fn parse_ldap_del_response(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 11, bytes, parse_ldap_result_content)
 }
 
@@ -485,6 +506,7 @@ fn parse_ldap_del_response(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
 //     newSuperior     [0] LDAPDN OPTIONAL }
 impl<'a> FromBer<'a, LdapError> for ModDnRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 12, bytes, |i| {
             let (i, entry) = LdapDN::from_ber(i)?;
             let (i, newrdn) = RelativeLdapDN::from_ber(i)?;
@@ -508,6 +530,7 @@ impl<'a> FromBer<'a, LdapError> for ModDnRequest<'a> {
 
 // ModifyDNResponse ::= [APPLICATION 13] LDAPResult
 fn parse_ldap_moddn_response(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 13, bytes, parse_ldap_result_content)
 }
 
@@ -516,6 +539,7 @@ fn parse_ldap_moddn_response(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
 //     ava             AttributeValueAssertion }
 impl<'a> FromBer<'a, LdapError> for CompareRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 14, bytes, |i| {
             let (i, entry) = LdapDN::from_ber(i)?;
             let (i, ava) = AttributeValueAssertion::from_ber(i)?;
@@ -527,11 +551,13 @@ impl<'a> FromBer<'a, LdapError> for CompareRequest<'a> {
 
 // CompareResponse ::= [APPLICATION 15] LDAPResult
 fn parse_ldap_compare_response(bytes: &[u8]) -> Result<'_, LdapResult<'_>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(Class::Application, 15, bytes, parse_ldap_result_content)
 }
 
 // AbandonRequest ::= [APPLICATION 16] MessageID
 fn parse_ldap_abandon_request(bytes: &[u8]) -> Result<'_, MessageID> {
+    assert_not_indefinite(bytes)?;
     let (rem, id) = TaggedValue::<u32, _, Implicit, { Class::APPLICATION }, 16>::from_ber(bytes)
         .map_err(Err::convert)?;
     Ok((rem, MessageID(id.into_inner())))
@@ -540,6 +566,7 @@ fn parse_ldap_abandon_request(bytes: &[u8]) -> Result<'_, MessageID> {
 // SearchResultReference ::= [APPLICATION 19] SEQUENCE
 //                                   SIZE (1..MAX) OF uri URI
 fn parse_ldap_search_result_ref(bytes: &[u8]) -> Result<'_, Vec<LdapString<'_>>> {
+    assert_not_indefinite(bytes)?;
     TaggedParser::from_ber_and_then(
         Class::Application,
         19,
@@ -553,6 +580,7 @@ fn parse_ldap_search_result_ref(bytes: &[u8]) -> Result<'_, Vec<LdapString<'_>>>
 //     requestValue     [1] OCTET STRING OPTIONAL }
 impl<'a> FromBer<'a, LdapError> for ExtendedRequest<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 23, bytes, |i| {
             let (i, request_name) =
                 TaggedParser::from_ber_and_then(Class::ContextSpecific, 0, i, |i| {
@@ -577,6 +605,7 @@ impl<'a> FromBer<'a, LdapError> for ExtendedRequest<'a> {
 //     responseValue    [11] OCTET STRING OPTIONAL }
 impl<'a> FromBer<'a, LdapError> for ExtendedResponse<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 24, bytes, |i| {
             let (i, result) = parse_ldap_result_content(i)?;
             let (i, response_name) = OptTaggedParser::new(Class::ContextSpecific, Tag(10))
@@ -602,6 +631,7 @@ impl<'a> FromBer<'a, LdapError> for ExtendedResponse<'a> {
 //      responseValue    [1] OCTET STRING OPTIONAL }
 impl<'a> FromBer<'a, LdapError> for IntermediateResponse<'a> {
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         TaggedParser::from_ber_and_then(Class::Application, 25, bytes, |i| {
             let (i, response_name) = OptTaggedParser::new(Class::ContextSpecific, Tag(0))
                 .parse_ber(i, |_, i| {
