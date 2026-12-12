@@ -126,6 +126,7 @@ impl<'a> FromBer<'a, LdapError> for Attribute<'a> {
 impl<'a> FromBer<'a, LdapError> for Filter<'a> {
     #[inline]
     fn from_ber(bytes: &'a [u8]) -> ParseResult<'a, Self, LdapError> {
+        assert_not_indefinite(bytes)?;
         filter_from_ber(MAX_FILTER_DEPTH)(bytes)
     }
 }
