@@ -110,4 +110,4 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v5
       - id: cargo-rdme
-        uses: rusticata/ci-action-check-external-types@v1
+        uses: rusticata/ci-action-check-external-types@8d23b7a7d95d4d1f7568da2e4babe3cd68d2bdcd # toolchain 2026-03-20
